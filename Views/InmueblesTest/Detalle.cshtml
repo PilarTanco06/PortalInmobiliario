@@ -1,0 +1,17 @@
+
+
+@model PortalInmobiliario.Models.Inmueble
+
+<h2>@Model.Titulo</h2>
+
+<img src="@Model.Imagen" alt="@Model.Titulo" width="300" />
+<p><strong>Tipo:</strong> @Model.Tipo</p>
+<p><strong>Ciudad:</strong> @Model.Ciudad</p>
+<p><strong>Dirección:</strong> @Model.Direccion</p>
+<p><strong>Dormitorios:</strong> @Model.Dormitorios</p>
+<p><strong>Baños:</strong> @Model.Banos</p>
+<p><strong>Metros cuadrados:</strong> @Model.MetrosCuadrados</p>
+<p><strong>Precio:</strong> $@Model.Precio</p>
+
+<a asp-action="Index">Volver al catálogo</a> |
+<button disabled>Agendar visita (Próximamente)</button>

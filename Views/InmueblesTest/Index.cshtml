@@ -1,0 +1,46 @@
+@model PortalInmobiliario.ViewModels.InmuebleFiltroViewModel
+
+<h2>Catálogo de Inmuebles</h2>
+
+<partial name="_ValidationScriptsPartial" />
+<div asp-validation-summary="All" class="text-danger"></div>
+
+<form method="get">
+    <input type="text" name="ciudad" placeholder="Ciudad" value="@Model.Ciudad" />
+    <input type="text" name="tipo" placeholder="Tipo" value="@Model.Tipo" />
+    <input type="number" name="precioMin" placeholder="Precio mín." value="@Model.PrecioMin" />
+    <input type="number" name="precioMax" placeholder="Precio máx." value="@Model.PrecioMax" />
+    <input type="number" name="dormitorios" placeholder="Dormitorios" value="@Model.Dormitorios" />
+    <button type="submit">Filtrar</button>
+</form>
+
+<hr />
+
+@if (Model.Resultados.Any())
+{
+    <ul>
+        @foreach (var inmueble in Model.Resultados)
+        {
+            <li>
+                <strong>@inmueble.Titulo</strong> - @inmueble.Ciudad - $@inmueble.Precio
+                <a asp-action="Details" asp-route-id="@inmueble.Id">Ver detalle</a>
+            </li>
+        }
+    </ul>
+
+    <div>
+        Página @Model.PaginaActual de @Model.TotalPaginas
+        @if (Model.PaginaActual > 1)
+        {
+            <a asp-action="Index" asp-route-pagina="@(Model.PaginaActual - 1)">Anterior</a>
+        }
+        @if (Model.PaginaActual < Model.TotalPaginas)
+        {
+            <a asp-action="Index" asp-route-pagina="@(Model.PaginaActual + 1)">Siguiente</a>
+        }
+    </div>
+}
+else
+{
+    <p>No se encontraron inmuebles.</p>
+}
