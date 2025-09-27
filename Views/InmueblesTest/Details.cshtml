@@ -1,0 +1,67 @@
+
+
+@model PortalInmobiliario.Models.Inmueble
+
+<h2>@Model.Titulo</h2>
+
+<img src="@Model.Imagen" alt="@Model.Titulo" width="300" />
+<p><strong>Tipo:</strong> @Model.Tipo</p>
+<p><strong>Ciudad:</strong> @Model.Ciudad</p>
+<p><strong>Dirección:</strong> @Model.Direccion</p>
+<p><strong>Dormitorios:</strong> @Model.Dormitorios</p>
+<p><strong>Baños:</strong> @Model.Banos</p>
+<p><strong>Metros cuadrados:</strong> @Model.MetrosCuadrados</p>
+<p><strong>Precio:</strong> $@Model.Precio</p>
+
+<a asp-action="Index">Volver al catálogo</a> |
+<button disabled>Agendar visita (Próximamente)</button>
+
+@if (!_context.Reservas.Any(r => r.InmuebleId == Model.Id && r.FechaExpiracion > DateTime.Now))
+{
+    <form asp-action="Reservar" method="post">
+        <input type="hidden" name="InmuebleId" value="@Model.Id" />
+        <button type="submit">Reservar ahora (48h)</button>
+    </form>
+}
+else
+{
+    <p>Este inmueble ya tiene una reserva activa.</p>
+}
+[HttpPost]
+[Authorize]
+public IActionResult Reservar(int inmuebleId)
+{
+    var existe = _context.Reservas
+        .Any(r => r.InmuebleId == inmuebleId && r.FechaExpiracion > DateTime.Now);
+
+    if (existe)
+    {
+        TempData["Error"] = "Este inmueble ya tiene una reserva activa.";
+        return RedirectToAction("Details", new { id = inmuebleId });
+    }
+
+    var reserva = new Reserva
+    {
+        InmuebleId = inmuebleId,
+        UsuarioId = User.FindFirstValue(ClaimTypes.NameIdentifier)!,
+        FechaCreacion = DateTime.Now,
+        FechaExpiracion = DateTime.Now.AddHours(48)
+    };
+
+    _context.Reservas.Add(reserva);
+    _context.SaveChanges();
+
+    TempData["Exito"] = "Reserva realizada por 48 horas.";
+    return RedirectToAction("Details", new { id = inmuebleId });
+}
+@if (TempData["Exito"] != null)
+{
+    <div class="alert alert-success">@TempData["Exito"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+HttpContext.Session.SetInt32("UltimoInmuebleId", id);
+HttpContext.Session.SetString("UltimoInmuebleTitulo", inmueble.Titulo);
