@@ -1,0 +1,33 @@
+@model PortalInmobiliario.ViewModels.VisitaViewModel
+@{
+    ViewData["Title"] = "Agendar Visita";
+}
+
+<h2>Agendar Visita</h2>
+
+<partial name="_ValidationScriptsPartial" />
+<div asp-validation-summary="All" class="text-danger"></div>
+
+<form asp-action="AgendarVisita" method="post">
+    <input type="hidden" asp-for="InmuebleId" />
+
+    <div>
+        <label asp-for="FechaInicio"></label>
+        <input asp-for="FechaInicio" type="datetime-local" />
+        <span asp-validation-for="FechaInicio"></span>
+    </div>
+
+    <div>
+        <label asp-for="FechaFin"></label>
+        <input asp-for="FechaFin" type="datetime-local" />
+        <span asp-validation-for="FechaFin"></span>
+    </div>
+
+    <div>
+        <label asp-for="Notas"></label>
+        <textarea asp-for="Notas"></textarea>
+        <span asp-validation-for="Notas"></span>
+    </div>
+
+    <button type="submit">Agendar visita</button>
+</form>
