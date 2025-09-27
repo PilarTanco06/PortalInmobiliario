@@ -1,35 +1,37 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using PortalInmobiliario.Data;
 using PortalInmobiliario.Models;
 using PortalInmobiliario.ViewModels;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace PortalInmobiliario.Controllers
 {
     public class InmueblesTestController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly IDistributedCache _cache;
 
-        public InmueblesTestController(ApplicationDbContext context)
+        public InmueblesTestController(ApplicationDbContext context, IDistributedCache cache)
         {
             _context = context;
+            _cache = cache;
         }
 
-     
-        public IActionResult Index(string? ciudad, string? tipo, decimal? precioMin, decimal? precioMax, int? dormitorios, int pagina = 1)
+        // --------------------------
+        // Catálogo con filtros + sesión + cache
+        // --------------------------
+        public async Task<IActionResult> Index(string? ciudad, string? tipo, decimal? precioMin, decimal? precioMax, int? dormitorios, int pagina = 1)
         {
             // Validaciones server-side
             if (precioMin < 0 || precioMax < 0 || dormitorios < 0)
-            {
                 ModelState.AddModelError(string.Empty, "Los valores numéricos no pueden ser negativos.");
-            }
 
             if (precioMin.HasValue && precioMax.HasValue && precioMin > precioMax)
-            {
                 ModelState.AddModelError(string.Empty, "El precio mínimo no puede ser mayor al máximo.");
-            }
 
             if (!ModelState.IsValid)
             {
@@ -45,33 +47,64 @@ namespace PortalInmobiliario.Controllers
                 return View(vmError);
             }
 
-            var query = _context.Inmuebles.Where(i => i.Activo);
+            // Guardar filtros en sesión
+            HttpContext.Session.SetString("UltimaCiudad", ciudad ?? "");
+            HttpContext.Session.SetString("UltimoTipo", tipo ?? "");
+            HttpContext.Session.SetString("UltimoPrecioMin", precioMin?.ToString() ?? "");
+            HttpContext.Session.SetString("UltimoPrecioMax", precioMax?.ToString() ?? "");
+            HttpContext.Session.SetString("UltimosDormitorios", dormitorios?.ToString() ?? "");
 
-            if (!string.IsNullOrEmpty(ciudad))
-                query = query.Where(i => i.Ciudad.Contains(ciudad));
+            // Cache key
+            string cacheKey = $"Inmuebles_{ciudad}_{tipo}_{precioMin}_{precioMax}_{dormitorios}";
+            string cachedData = await _cache.GetStringAsync(cacheKey);
+            List<Inmueble> resultados;
 
-            if (!string.IsNullOrEmpty(tipo))
-                query = query.Where(i => i.Tipo.Contains(tipo));
+            if (!string.IsNullOrEmpty(cachedData))
+            {
+                resultados = JsonSerializer.Deserialize<List<Inmueble>>(cachedData)!;
+            }
+            else
+            {
+                var query = _context.Inmuebles.Where(i => i.Activo);
 
-            if (precioMin.HasValue)
-                query = query.Where(i => i.Precio >= precioMin);
+                if (!string.IsNullOrEmpty(ciudad))
+                    query = query.Where(i => i.Ciudad.Contains(ciudad));
 
-            if (precioMax.HasValue)
-                query = query.Where(i => i.Precio <= precioMax);
+                if (!string.IsNullOrEmpty(tipo))
+                    query = query.Where(i => i.Tipo.Contains(tipo));
 
-            if (dormitorios.HasValue)
-                query = query.Where(i => i.Dormitorios >= dormitorios);
+                if (precioMin.HasValue)
+                    query = query.Where(i => i.Precio >= precioMin);
 
-            // Paginación simple
-            int pageSize = 5;
-            var total = query.Count();
-            var totalPaginas = (int)Math.Ceiling(total / (double)pageSize);
+                if (precioMax.HasValue)
+                    query = query.Where(i => i.Precio <= precioMax);
 
-            var resultados = query
-                .OrderBy(i => i.Id)
-                .Skip((pagina - 1) * pageSize)
-                .Take(pageSize)
-                .ToList();
+                if (dormitorios.HasValue)
+                    query = query.Where(i => i.Dormitorios >= dormitorios);
+
+                // Paginación simple
+                int pageSize = 5;
+                var total = query.Count();
+                var totalPaginas = (int)Math.Ceiling(total / (double)pageSize);
+
+                resultados = query
+                    .OrderBy(i => i.Id)
+                    .Skip((pagina - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToList();
+
+                var opciones = new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
+                };
+                var json = JsonSerializer.Serialize(resultados);
+                await _cache.SetStringAsync(cacheKey, json, opciones);
+            }
+
+            // Paginación
+            int pageSizeFinal = 5;
+            var totalResultados = resultados.Count();
+            var totalPaginasFinal = (int)Math.Ceiling(totalResultados / (double)pageSizeFinal);
 
             var vm = new InmuebleFiltroViewModel
             {
@@ -82,21 +115,29 @@ namespace PortalInmobiliario.Controllers
                 Dormitorios = dormitorios,
                 Resultados = resultados,
                 PaginaActual = pagina,
-                TotalPaginas = totalPaginas
+                TotalPaginas = totalPaginasFinal
             };
 
             return View(vm);
         }
 
-       
+        // --------------------------
+        // Detalle + guardar último inmueble en sesión
+        // --------------------------
         public IActionResult Details(int id)
         {
             var inmueble = _context.Inmuebles.Find(id);
             if (inmueble == null) return NotFound();
+
+            HttpContext.Session.SetInt32("UltimoInmuebleId", id);
+            HttpContext.Session.SetString("UltimoInmuebleTitulo", inmueble.Titulo);
+
             return View(inmueble);
         }
 
-    
+        // --------------------------
+        // Agendar visita
+        // --------------------------
         [Authorize]
         public IActionResult AgendarVisita(int id)
         {
@@ -113,7 +154,6 @@ namespace PortalInmobiliario.Controllers
         {
             if (!ModelState.IsValid) return View(vm);
 
-            // Validaciones
             if (vm.FechaInicio >= vm.FechaFin)
                 ModelState.AddModelError(string.Empty, "La fecha de inicio debe ser menor que la fecha de fin.");
 
@@ -146,7 +186,9 @@ namespace PortalInmobiliario.Controllers
             return RedirectToAction("Details", new { id = vm.InmuebleId });
         }
 
-    
+        // --------------------------
+        // Reservar inmueble
+        // --------------------------
         [HttpPost]
         [Authorize]
         public IActionResult Reservar(int inmuebleId)

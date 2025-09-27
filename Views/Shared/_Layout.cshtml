@@ -46,5 +46,18 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+
+    @{
+    var ultimoId = Context.Session.GetInt32("UltimoInmuebleId");
+    var ultimoTitulo = Context.Session.GetString("UltimoInmuebleTitulo");
+}
+
+@if (ultimoId != null && !string.IsNullOrEmpty(ultimoTitulo))
+{
+    <a href="@Url.Action("Details", "InmueblesTest", new { id = ultimoId })">
+        Volver a @ultimoTitulo
+    </a>
+}
+
 </body>
 </html>

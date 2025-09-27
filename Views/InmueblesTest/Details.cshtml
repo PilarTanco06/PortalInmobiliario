@@ -62,3 +62,6 @@ public IActionResult Reservar(int inmuebleId)
 {
     <div class="alert alert-danger">@TempData["Error"]</div>
 }
+
+HttpContext.Session.SetInt32("UltimoInmuebleId", id);
+HttpContext.Session.SetString("UltimoInmuebleTitulo", inmueble.Titulo);
